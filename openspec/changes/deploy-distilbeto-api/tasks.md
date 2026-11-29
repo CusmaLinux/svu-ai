@@ -17,7 +17,7 @@
 
 [GitHub issue #6](https://github.com/CusmaLinux/svu-ai/issues/6)
 
-- [x] 3.1 Implement the manifest, automatic asset staging and reuse, serialized stable-release workflow, Docker deployment, and prediction check. Keep private deployment workflow code in the private operations repo, or prepare its template in source control if the ops repo has not been provisioned.
+- [x] 3.1 Implement the manifest, automatic asset staging and reuse, serialized stable-release workflow, Docker deployment, and prediction check. The workflow and manifest live in private `CusmaLinux/svu-ai-deploy`.
 - [ ] 3.2 Document environment preparation, first release, an API-only update, a model update, and rollback. Verify the release flow on a disposable target before the operator publishes a production deployment release.
 - [x] 3.3 Document manual review of retrained candidates against the deployed version on a held-out real PQRS set before publishing a model update.
 

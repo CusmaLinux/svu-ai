@@ -231,9 +231,6 @@ def entrenar(clave_modelo, semilla=config.SEMILLA):
     return modelo, tokenizer, codificador, (Xte, yte), dispositivo, historial, epoca_detencion
 
 
-# =============================================================================
-# Interfaz común del Objetivo 2 (idéntica a la de la ruta clásica)
-# =============================================================================
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--modelo", required=True,

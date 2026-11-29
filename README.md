@@ -192,9 +192,10 @@ pip install torch==2.6.0+cu124 --index-url https://download.pytorch.org/whl/cu12
 
 ## 4. Inicio rápido (sin regenerar ni reentrenar)
 
-El repositorio ya trae **datos procesados**, **resultados** y **código**. Para
-inspeccionar o levantar la API solo hacen falta los modelos entrenados
-(ver §5 si no los tienes).
+El repositorio ya trae **datos procesados**, **resultados** y **código**.
+Para levantar la API necesitas un bundle de inferencia DistilBETO
+(ver [arranque de la API](docs/api.md#arranque)). Las releases de despliegue se
+preparan en el repositorio privado [svu-ai-deploy](https://github.com/CusmaLinux/svu-ai-deploy).
 
 ```bash
 # Pruebas de esquema del corpus + API
@@ -204,9 +205,6 @@ make test
 cat resultados_v6/informe_resultados.md
 cat resultados_v6_corregido/informe_resultados.md
 cat resultados_v6/tabla_modelos.csv
-
-# API (requiere modelos_v6/)
-make api           # http://localhost:8000/docs
 ```
 
 Notebook reproducible (banderas `DO_GENERATE/DO_TRAIN/DO_CURVE = False` reutilizan
@@ -385,14 +383,3 @@ Trabajo de grado — Institución Universitaria del Putumayo, Ventanilla Única.
 Plan rector: *Plan de reentrenamiento PQRS v6*. Implementación y resultados v6:
 equipo del proyecto (Kevin, Leyder y colaboradores). Generación sintética basada
 en [afterimage](https://github.com/altaidevorg/afterimage) (OpenSimula).
-
-### API de inferencia DistilBETO
-
-Exporta el checkpoint de entrenamiento y arranca el servicio con el bundle local.
-
-```bash
-python scripts/export_distilbeto.py v6-distilbeto-seed42-v1
-SVU_MODEL_DIR="$PWD/dist/model-bundles/v6-distilbeto-seed42-v1" make api
-```
-
-Consulta la [guía de despliegue](deploy/private-repo/README.md) para verificar la imagen Docker sin red y publicar una versión en el repositorio privado.
