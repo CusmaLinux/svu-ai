@@ -51,8 +51,7 @@ def main():
     model_config = DistilBertConfig.from_pretrained(BASE_MODEL, revision=BASE_REVISION)
     model_config.id2label = encoder.id_a_oficina
     model_config.label2id = encoder.oficina_a_id
-    with torch.device("meta"):
-        model = DistilBertForSequenceClassification(model_config)
+    model = DistilBertForSequenceClassification(model_config)
     model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True),
                           strict=True, assign=True)
     tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL, revision=BASE_REVISION)

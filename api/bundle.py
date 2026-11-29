@@ -5,7 +5,6 @@ import json
 import re
 from pathlib import Path
 
-import torch
 from safetensors.torch import load_file
 from transformers import AutoTokenizer, DistilBertConfig, DistilBertForSequenceClassification
 
@@ -34,9 +33,8 @@ def load_bundle(directory: Path):
     if config.id2label != id_to_label or config.label2id != labels:
         raise ValueError("Las etiquetas no coinciden con la configuración del modelo")
 
-    # Strict loading rejects missing weights instead of initializing a classifier.
-    with torch.device("meta"):
-        model = DistilBertForSequenceClassification(config)
+    # CPU construction initializes non-persistent buffers such as position IDs.
+    model = DistilBertForSequenceClassification(config)
     model.load_state_dict(load_file(directory / "model.safetensors"), strict=True, assign=True)
     tokenizer = AutoTokenizer.from_pretrained(directory, local_files_only=True)
     if len(tokenizer) != config.vocab_size:

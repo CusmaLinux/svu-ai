@@ -1,6 +1,7 @@
 """Check readiness and run synthetic inference against the container."""
 import argparse
 import json
+import math
 import time
 from urllib.error import URLError
 from urllib.request import Request, urlopen
@@ -40,13 +41,17 @@ def main():
             time.sleep(2)
     if health.get("status") != "ok" or health.get("version_modelo") != args.version:
         raise ValueError(f"Health check returned an unexpected model for {args.version}")
-    verify_prediction(request(args.url, "/predict", PQRS), args.version)
+    single = request(args.url, "/predict", PQRS)
+    verify_prediction(single, args.version)
     if args.batch:
         predictions = request(args.url, "/predict/batch", {"items": [PQRS, PQRS]})["resultados"]
         if len(predictions) != 2:
             raise ValueError("Unexpected batch size")
         for prediction in predictions:
             verify_prediction(prediction, args.version)
+            if prediction["oficina"] != single["oficina"] or not math.isclose(
+                    prediction["confianza"], single["confianza"], abs_tol=1e-5):
+                raise ValueError("Batch prediction differs from single prediction")
     print(f"Smoke test passed for {args.version}")
 
 
