@@ -1,0 +1,5 @@
+__pycache__/
+.venv/
+/modelos_v6/*
+!/modelos_v6/README.md
+/dist/model-bundles/

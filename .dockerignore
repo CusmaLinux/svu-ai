@@ -1,0 +1,12 @@
+**
+!requirements-inference.txt
+!api/
+!api/*.py
+!pipeline/
+!pipeline/base_compartida/
+!pipeline/base_compartida/config.py
+!pipeline/base_compartida/preprocessing.py
+!pipeline/base_compartida/inferencia_transformer.py
+!resultados_v6/
+!resultados_v6/real/
+!resultados_v6/real/*_metricas_reales.json

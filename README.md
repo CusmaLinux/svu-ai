@@ -385,3 +385,14 @@ Trabajo de grado — Institución Universitaria del Putumayo, Ventanilla Única.
 Plan rector: *Plan de reentrenamiento PQRS v6*. Implementación y resultados v6:
 equipo del proyecto (Kevin, Leyder y colaboradores). Generación sintética basada
 en [afterimage](https://github.com/altaidevorg/afterimage) (OpenSimula).
+
+### API de inferencia DistilBETO
+
+Exporta el checkpoint de entrenamiento y arranca el servicio con el bundle local.
+
+```bash
+python scripts/export_distilbeto.py v6-distilbeto-seed42-v1
+SVU_MODEL_DIR="$PWD/dist/model-bundles/v6-distilbeto-seed42-v1" make api
+```
+
+Consulta la [guía de despliegue](deploy/private-repo/README.md) para verificar la imagen Docker sin red y publicar una versión en el repositorio privado.
