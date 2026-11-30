@@ -193,9 +193,6 @@ pip install torch==2.6.0+cu124 --index-url https://download.pytorch.org/whl/cu12
 ## 4. Inicio rápido (sin regenerar ni reentrenar)
 
 El repositorio ya trae **datos procesados**, **resultados** y **código**.
-Para levantar la API necesitas un bundle de inferencia DistilBETO
-(ver [arranque de la API](docs/api.md#arranque)). Las releases de despliegue se
-preparan en el repositorio privado [svu-ai-deploy](https://github.com/CusmaLinux/svu-ai-deploy).
 
 ```bash
 # Pruebas de esquema del corpus + API
@@ -206,6 +203,30 @@ cat resultados_v6/informe_resultados.md
 cat resultados_v6_corregido/informe_resultados.md
 cat resultados_v6/tabla_modelos.csv
 ```
+
+### Levantar la API de inferencia
+
+Desde la raíz de `svu-ai`, con el entorno de Python de la sección anterior
+preparado, exporta una vez el checkpoint `modelos_v6/distilbeto/seed_42/modelo.pt`.
+La exportación empaqueta el modelo ya entrenado.
+
+```bash
+.venv/bin/python scripts/export_distilbeto.py v6-distilbeto-seed42-v1
+```
+
+Si ya tienes el bundle, empieza aquí. `SVU_MODEL_DIR` apunta a la carpeta
+descomprimida del modelo.
+
+```bash
+SVU_MODEL_DIR="$PWD/dist/model-bundles/v6-distilbeto-seed42-v1" make api
+```
+
+Abre la [documentación interactiva](http://localhost:8000/docs) o consulta los
+[endpoints y ejemplos](docs/api.md). Para desplegar en la VM, adjunta el
+`.tar.gz` que genera la exportación a una release del repositorio privado
+[svu-ai-deploy](https://github.com/CusmaLinux/svu-ai-deploy).
+
+### Abrir el notebook
 
 Notebook reproducible (banderas `DO_GENERATE/DO_TRAIN/DO_CURVE = False` reutilizan
 lo existente):
@@ -219,16 +240,14 @@ jupyter notebook notebooks/01_pipeline_v6.ipynb
 ## 5. Modelos entrenados (no incluidos por tamaño)
 
 `modelos_v6/` pesa ~2,5 GB (18 checkpoints `.pt`), por lo que **no** se versiona
-en Git. Tienes tres opciones:
+en Git. Puedes recuperarlos o regenerarlos:
 
 1. **Regenerarlos** con el corpus incluido:
    ```bash
    make train        # 6 modelos × 3 semillas
    ```
-2. **Restaurarlos** desde un backup/release de Git LFS o almacenamiento externo
-   (colócalos exactamente en `modelos_v6/<modelo>/seed_<n>/modelo.pt`).
-3. **Publicarlos** en un *release* de GitHub o en DVC/Drive y documentar el enlace
-   en este README.
+2. **Restaurarlos** desde el almacenamiento privado del equipo. Colócalos en
+   `modelos_v6/<modelo>/seed_<n>/modelo.pt`.
 
 El listado esperado es:
 
@@ -302,8 +321,8 @@ python pipeline/persona_B_transformers/modelo_transformer.py --modelo distilbeto
   **solo como prueba externa**.
 - El dataset se trata bajo la **Ley 1581 de 2012 (protección de datos)**.
   `data/reporte_pii.json` declara la auditoría manual como pendiente.
-- **No commitear** claves de API, el CSV crudo con PII (`pqrs_export.csv`) ni
-  credenciales de MongoDB. `.gitignore` ya excluye `.env`, `.venv` y modelos.
+- Mantén fuera de Git las claves de API, el CSV crudo con PII (`pqrs_export.csv`)
+  y las credenciales de MongoDB.
 - Si publicas el repositorio, revisa la licencia/permiso institucional para los
   datos anonimizados antes de hacerlo público.
 
@@ -335,8 +354,9 @@ git lfs track "data/sintetico/**/*.csv" "data/catalogo_oficinas_v6.csv" \
 git add .gitattributes
 ```
 
-`.gitignore` ya excluye `.venv/`, `__pycache__/`, `modelos_v6/`, `outputs/` y
-`.env`. Si decides **no** publicar el corpus real, añade también:
+`.gitignore` excluye `.venv/`, `__pycache__/`, los checkpoints de `modelos_v6/`
+y los bundles de `dist/model-bundles/`. Si decides **no** publicar el corpus real,
+añade también:
 
 ```
 data/real_anonimizado/
