@@ -18,10 +18,11 @@ from api.app import app  # noqa: E402
 cliente = TestClient(app)
 
 
-def test_health():
+def test_health_sin_bundle(monkeypatch, tmp_path):
+    monkeypatch.setenv("SVU_MODEL_DIR", str(tmp_path))
     r = cliente.get("/health")
-    assert r.status_code == 200
-    assert "status" in r.json()
+    assert r.status_code == 503
+    assert r.json()["status"] == "degradado"
 
 
 def test_models_lista():

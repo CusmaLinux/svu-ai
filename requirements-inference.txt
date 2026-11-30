@@ -1,0 +1,6 @@
+# Install torch separately from the PyTorch CPU wheel index (see Dockerfile).
+fastapi==0.165.0
+numpy==2.5.5
+safetensors==0.8.0
+transformers==5.24.1
+uvicorn==0.55.0

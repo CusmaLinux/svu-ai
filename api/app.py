@@ -19,6 +19,7 @@ Arranque:
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sys
 from functools import lru_cache
@@ -27,15 +28,19 @@ from pathlib import Path
 import numpy as np
 import torch
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+
+from api.bundle import load_bundle
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "pipeline" / "base_compartida"))
-sys.path.insert(0, str(RAIZ / "pipeline" / "persona_A_clasicos"))
-sys.path.insert(0, str(RAIZ / "pipeline" / "persona_B_transformers"))
 
 import config  # noqa: E402
 import preprocessing  # noqa: E402
+from inferencia_transformer import crear_funcion_predecir  # noqa: E402
+
+logger = logging.getLogger(__name__)
 
 CLASICOS = {"rnn", "lstm", "gru"}
 TRANSFORMERS = {"distilbert", "distilbeto", "albeto"}
@@ -56,64 +61,44 @@ class PQRSBatchIn(BaseModel):
 app = FastAPI(title="SVU AI · Clasificador PQRS v6", version="1.0.0")
 
 
-def _cargar_etiquetas(ruta_modelo: Path):
-    with open(ruta_modelo / ".." / ".." / ".." / "data" / "label_map_v6.json", encoding="utf-8") as f:
-        mapa = json.load(f)
-    return {i: nombre for nombre, i in mapa.items()}
+class ModeloNoDisponible(Exception):
+    pass
 
 
 @lru_cache(maxsize=1)
-def cargar_modelo(clave: str = "distilbeto", semilla: int = 42):
-    carpeta = Path(config.RUTA_MODELOS) / clave / f"seed_{semilla}"
-    ruta = carpeta / "modelo.pt"
-    if not ruta.exists():
-        raise FileNotFoundError(f"No existe el modelo {clave}/seed_{semilla}")
-
-    from label_encoder import CodificadorOficinas
-    codificador = CodificadorOficinas().ajustar(config.RUTA_TRAIN)
-    dispositivo = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-    if clave in CLASICOS:
-        from modelo_recurrente import (ClasificadorRecurrente,
-                                       crear_funcion_predecir)
-        vocabulario = preprocessing.VocabularioClasico().cargar(
-            str(carpeta / "vocabulario_v6.json"))
-        modelo = ClasificadorRecurrente(vocabulario.tamano, codificador.num_clases,
-                                        NOMBRES[clave]).to(dispositivo)
-        modelo.load_state_dict(torch.load(ruta, map_location=dispositivo))
-        modelo.eval()
-        predecir = crear_funcion_predecir(modelo, vocabulario, dispositivo)
-    else:
-        from transformers import AutoModelForSequenceClassification
-        from modelo_transformer import cargar_tokenizer, crear_funcion_predecir
-        nombre_hf = config.MODELOS_HF[clave]
-        modelo = AutoModelForSequenceClassification.from_pretrained(
-            nombre_hf, num_labels=codificador.num_clases)
-        modelo.load_state_dict(torch.load(ruta, map_location=dispositivo))
-        modelo.to(dispositivo).eval()
-        tokenizer = cargar_tokenizer(nombre_hf)
-        predecir = crear_funcion_predecir(modelo, tokenizer, dispositivo)
-
-    return {"clave": clave, "semilla": semilla, "modelo": modelo,
-            "codificador": codificador, "dispositivo": dispositivo,
-            "predecir": predecir, "version": f"v6-{clave}-seed{semilla}"}
+def _cargar_bundle(directorio: str):
+    metadata, etiquetas, modelo, tokenizer = load_bundle(Path(directorio))
+    return {"clave": metadata["model"], "semilla": metadata["seed"],
+            "version": metadata["version"], "etiquetas": etiquetas,
+            "predecir": crear_funcion_predecir(modelo, tokenizer, torch.device("cpu"))}
 
 
-def _predecir(items: list[PQRSIn], clave: str):
-    paquete = cargar_modelo(clave)
-    codificador = paquete["codificador"]
+def cargar_modelo():
+    directorio = os.environ.get("SVU_MODEL_DIR")
+    if not directorio:
+        raise ModeloNoDisponible("SVU_MODEL_DIR no está configurado")
+    try:
+        return _cargar_bundle(directorio)
+    except Exception as error:
+        logger.exception("No se pudo cargar el bundle DistilBETO")
+        raise ModeloNoDisponible("No se pudo cargar el modelo") from error
+
+
+def _predecir(items: list[PQRSIn]):
+    paquete = cargar_modelo()
+    etiquetas = paquete["etiquetas"]
     textos = [preprocessing.construir_texto_entrada(i.titulo, i.descripcion)
               for i in items]
-    ids, probs = paquete["predecir"](textos)
+    _, probs = paquete["predecir"](textos)
     probs = np.asarray(probs)
     resultados = []
     for fila in probs:
         orden = np.argsort(-fila)[:3]
         confianza = float(fila[orden[0]])
         resultados.append({
-            "oficina": codificador.id_a_oficina[int(orden[0])],
+            "oficina": etiquetas[int(orden[0])],
             "confianza": confianza,
-            "top3": [{"oficina": codificador.id_a_oficina[int(i)],
+            "top3": [{"oficina": etiquetas[int(i)],
                       "probabilidad": float(fila[i])} for i in orden],
             "requiere_revision": bool(confianza < config.UMBRAL_CONFIANZA),
             "version_modelo": paquete["version"],
@@ -128,13 +113,22 @@ def health():
         return {"status": "ok", "version_modelo": p["version"],
                 "modelo": NOMBRES[p["clave"]], "semilla": p["semilla"],
                 "umbral_revision": config.UMBRAL_CONFIANZA}
-    except Exception as e:
-        return {"status": "degradado", "detalle": str(e),
-                "umbral_revision": config.UMBRAL_CONFIANZA}
+    except ModeloNoDisponible as error:
+        return JSONResponse(status_code=503, content={
+            "status": "degradado", "detalle": str(error),
+            "umbral_revision": config.UMBRAL_CONFIANZA,
+        })
 
 
 @app.get("/models")
 def models():
+    if os.environ.get("SVU_MODEL_DIR"):
+        try:
+            paquete = cargar_modelo()
+        except ModeloNoDisponible:
+            return {"modelos": []}
+        return {"modelos": [{"modelo": NOMBRES[paquete["clave"]],
+                            "clave": paquete["clave"], "semilla": paquete["semilla"]}]}
     disponibles = []
     for clave in list(CLASICOS) + list(TRANSFORMERS):
         for semilla in (42, 1337, 2026):
@@ -148,16 +142,16 @@ def models():
 @app.post("/predict")
 def predict(item: PQRSIn):
     try:
-        return _predecir([item], "distilbeto")[0]
-    except FileNotFoundError as e:
+        return _predecir([item])[0]
+    except ModeloNoDisponible as e:
         raise HTTPException(status_code=503, detail=str(e))
 
 
 @app.post("/predict/batch")
 def predict_batch(lote: PQRSBatchIn):
     try:
-        return {"resultados": _predecir(lote.items, "distilbeto")}
-    except FileNotFoundError as e:
+        return {"resultados": _predecir(lote.items)}
+    except ModeloNoDisponible as e:
         raise HTTPException(status_code=503, detail=str(e))
 
 
